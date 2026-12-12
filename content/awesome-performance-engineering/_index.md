@@ -48,6 +48,7 @@ copy_button = true
   - [HTTP Benchmarking & Micro-Benchmarking](#http-benchmarking-micro-benchmarking)
   - [API Testing & Contract Testing](#api-testing-contract-testing)
   - [gRPC & Protocol-Specific Testing](#grpc-protocol-specific-testing)
+  - [LLM Inference Benchmarking](#llm-inference-benchmarking)
   - [Browser & Frontend Performance](#browser-frontend-performance)
   - [Service Virtualization and Mocking](#service-virtualization-and-mocking)
   - [Synthetic Data Generation](#synthetic-data-generation)
@@ -105,7 +106,7 @@ Indicators: ⭐ Category reference · 🟢 Active · 🔵 Cloud-native · 🟠 C
 
 - [OpenTelemetry Collector](https://github.com/open-telemetry/opentelemetry-collector) - ⭐🟢🔵 Standard telemetry processing pipeline with receivers, processors, and exporters for any signal.
 - [Vector](https://github.com/vectordotdev/vector) - 🟢🚀 End-to-end observability data routing and transformation with programmable VRL transforms.
-- [Logstash](https://www.elastic.co/logstash) - ⭐🟢 ETL-style processing for observability data with powerful filter plugins.
+- [Logstash](https://github.com/elastic/logstash) - ⭐🟢 ETL-style processing for observability data with powerful filter plugins.
 - [Cribl Stream](https://cribl.io/) - 🟠🚀 Commercial observability pipeline for routing, reducing, and enriching telemetry data.
 
 ### Visualization & Dashboards
@@ -131,6 +132,7 @@ Indicators: ⭐ Category reference · 🟢 Active · 🔵 Cloud-native · 🟠 C
 - [py-spy](https://github.com/benfred/py-spy) - ⭐🟢🚀 Sampling profiler for Python that attaches to running processes without code changes or restarts.
 - [pprof](https://github.com/google/pprof) - ⭐🟢 Profile visualization and analysis tool for the profile.proto format, standard across the Go ecosystem.
 - [JDK Mission Control](https://github.com/openjdk/jmc) - 🟢 Production-time JVM profiling and diagnostics suite for visualizing JDK Flight Recorder data.
+- [OpenTelemetry eBPF Profiler](https://github.com/open-telemetry/opentelemetry-ebpf-profiler) - 🟢🚀 Whole-system, multi-language continuous profiler for Linux that unwinds native and interpreted stacks without debug symbols, shipped as an OpenTelemetry Collector receiver (donated by Elastic).
 
 ### Alerting & Incident Response
 
@@ -152,8 +154,7 @@ Indicators: ⭐ Category reference · 🟢 Active · 🔵 Cloud-native · 🟠 C
 - [Grafana Cloud](https://grafana.com/products/cloud/) - 🟠 Managed Grafana stack (Mimir, Loki, Tempo, Pyroscope) with a generous free tier.
 - [Instana (IBM)](https://www.ibm.com/products/instana) - 🟠 Automatic infrastructure and application discovery with real-time observability.
 - [AppDynamics (Splunk/Cisco)](https://www.splunk.com/en_us/products/splunk-appdynamics.html) - 🟠 Enterprise APM with business transaction monitoring and code-level diagnostics.
-- [Chronosphere](https://chronosphere.io/) - 🟠 Cloud-native observability platform focused on metrics at scale with cost control.
-- [Lightstep / ServiceNow Cloud Observability](https://www.servicenow.com/products/observability.html) - 🟠 OpenTelemetry-native observability platform, now part of ServiceNow.
+- [Chronosphere](https://chronosphere.io/) - 🟠 Cloud-native observability platform focused on metrics at scale with cost control, part of Palo Alto Networks since January 2026.
 - [Sematext](https://sematext.com/) - 🟢🟠 SaaS observability platform with OpenTelemetry-native support and topology discovery.
 - [OpenObserve](https://github.com/openobserve/openobserve) - 🟢🔵🚀 Rust-based all-in-one observability platform for logs, metrics, and traces with object-storage-first design.
 - [ClickStack](https://github.com/ClickHouse/ClickStack) - 🟢🔵 Open-source observability platform unifying logs, metrics, traces, and session replay on ClickHouse, formerly released as HyperDX.
@@ -178,7 +179,7 @@ Indicators: ⭐ Category reference · 🟢 Active · 🔵 Cloud-native · 🟠 C
 - [PMM (Percona Monitoring and Management)](https://github.com/percona/pmm) - 🟢 Open-source database performance monitoring for MySQL, PostgreSQL, and MongoDB.
 - [pgwatch](https://github.com/cybertec-postgresql/pgwatch) - 🟢 PostgreSQL-specific monitoring and metrics collection.
 - [pg_stat_monitor](https://github.com/percona/pg_stat_monitor) - 🟢 PostgreSQL extension for enhanced query performance monitoring.
-- [VividCortex / SolarWinds DPM](https://www.solarwinds.com/solarwinds-observability/use-cases/system-performance) - 🟠 SaaS query-level database performance monitoring.
+- [SolarWinds Database Observability](https://www.solarwinds.com/solarwinds-observability/use-cases/system-performance) - 🟠 SaaS query-level database performance monitoring within SolarWinds Observability, successor to Database Performance Monitor (formerly VividCortex).
 - [pgBadger](https://github.com/darold/pgbadger) - 🟢 Fast PostgreSQL log analyzer producing detailed performance reports on queries, locks, and vacuum activity.
 - [pganalyze](https://pganalyze.com/) - 🟠 PostgreSQL performance monitoring with query analysis, EXPLAIN visualization, and automated index recommendations.
 
@@ -194,6 +195,7 @@ Indicators: ⭐ Category reference · 🟢 Active · 🔵 Cloud-native · 🟠 C
 - [Coroot](https://github.com/coroot/coroot) - 🟢🔵 Open-source eBPF-powered observability with automated service map discovery.
 - [K8sGPT](https://github.com/k8sgpt-ai/k8sgpt) - 🟢🔵 CNCF sandbox tool scanning Kubernetes clusters and explaining detected issues in plain language through LLM backends.
 - [HolmesGPT](https://github.com/HolmesGPT/holmesgpt) - 🟢🔵 CNCF sandbox AI agent investigating alerts and performing root-cause analysis from observability data.
+- [Grafana MCP Server](https://github.com/grafana/mcp-grafana) - 🟢 Model Context Protocol server giving AI assistants access to a Grafana instance: dashboards, data source queries (Prometheus, Loki, and others), alerts, and incidents.
 
 ### SLO Management
 
@@ -240,7 +242,7 @@ Indicators: ⭐ Category reference · 🟢 Active · 🔵 Cloud-native · 🟠 C
 - [hey](https://github.com/rakyll/hey) - 🟢 Simple HTTP load generator, successor to Apache Bench (ab).
 - [oha](https://github.com/hatoo/oha) - 🟢🚀 Rust-based HTTP load generator with real-time TUI.
 - [bombardier](https://github.com/codesenberg/bombardier) - 🚀 Fast, cross-platform HTTP benchmarking tool with detailed latency reporting.
-- [hyperfoil](https://github.com/Hyperfoil/Hyperfoil) - 🟢🔵🚀 Distributed benchmarking framework designed to avoid coordinated omission.
+- [Hyperfoil](https://github.com/Hyperfoil/Hyperfoil) - 🟢🔵🚀 Distributed benchmarking framework designed to avoid coordinated omission.
 - [JMH (Java Microbenchmark Harness)](https://github.com/openjdk/jmh) - ⭐🟢 Reference microbenchmark harness for the JVM handling warmup, dead-code elimination, and statistical analysis.
 - [hyperfine](https://github.com/sharkdp/hyperfine) - ⭐🟢 Command-line benchmarking tool with statistical analysis, warmup runs, and outlier detection.
 - [autocannon](https://github.com/mcollina/autocannon) - 🟢 HTTP benchmarking tool written in Node.js with support for pipelining and detailed latency percentiles.
@@ -266,6 +268,12 @@ Indicators: ⭐ Category reference · 🟢 Active · 🔵 Cloud-native · 🟠 C
 - [RabbitMQ PerfTest](https://github.com/rabbitmq/rabbitmq-perf-test) - 🟢 Official RabbitMQ benchmarking tool for throughput and latency measurement.
 - [k6 WebSockets](https://grafana.com/docs/k6/latest/javascript-api/k6-websockets/) - 🟢🔵 Built-in k6 WebSocket support for testing real-time and bidirectional protocols.
 
+### LLM Inference Benchmarking
+
+- [GuideLLM](https://github.com/vllm-project/guidellm) - 🟢 Benchmarking tool from the vLLM project that sends synthetic or dataset-driven workloads to OpenAI-compatible servers and reports time to first token, inter-token latency, and throughput across rate sweeps.
+- [AIPerf](https://github.com/ai-dynamo/aiperf) - 🟢 NVIDIA's generative AI benchmarking client, successor to GenAI-Perf, with a multiprocess load generator measuring token-level latency and throughput of model servers.
+- [Inference Perf](https://github.com/kubernetes-sigs/inference-perf) - 🟢 Model-server-agnostic GenAI inference benchmark from the Kubernetes Serving working group, with constant, Poisson, and multi-stage load patterns, trace replay, and goodput measured against SLOs.
+
 ### Browser & Frontend Performance
 
 - [Lighthouse](https://github.com/GoogleChrome/lighthouse) - ⭐🟢 Google's auditing tool for performance, accessibility, and SEO with actionable scores.
@@ -277,6 +285,7 @@ Indicators: ⭐ Category reference · 🟢 Active · 🔵 Cloud-native · 🟠 C
 - [Unlighthouse](https://github.com/harlan-zw/unlighthouse) - 🟢 Site-wide Lighthouse scanning that crawls and audits every page of a site with a unified UI.
 - [DebugBear](https://www.debugbear.com/) - 🟠 Web performance monitoring with scheduled Lighthouse tests, Core Web Vitals tracking, and regression alerts.
 - [PageSpeed.ONE](https://pagespeed.one/en) - 🟠 Daily synthetic speed tests paired with historical CrUX field data for tracking Core Web Vitals trends.
+- [Chrome DevTools MCP](https://github.com/ChromeDevTools/chrome-devtools-mcp) - 🟢 MCP server and CLI from the Chrome DevTools team letting coding agents drive a live Chrome instance to record performance traces, inspect network requests, and read console output.
 
 ### Service Virtualization and Mocking
 
@@ -298,9 +307,10 @@ Indicators: ⭐ Category reference · 🟢 Active · 🔵 Cloud-native · 🟠 C
 - [sysbench](https://github.com/akopytov/sysbench) - ⭐🚀 Scriptable multi-threaded benchmark tool for OLTP, CPU, memory, and I/O tests.
 - [pgbench](https://www.postgresql.org/docs/current/pgbench.html) - 🟢 PostgreSQL built-in benchmarking tool with custom scripts for workload simulation.
 - [YCSB (Yahoo! Cloud Serving Benchmark)](https://github.com/brianfrankcooper/YCSB) - ⭐🟢 Framework for benchmarking NoSQL and NewSQL databases with standard workloads.
-- [benchbase (formerly OLTPBench)](https://github.com/cmu-db/benchbase) - 🟢 Multi-DBMS benchmarking framework supporting TPC-C, TPC-H, and YCSB workloads.
+- [BenchBase (formerly OLTPBench)](https://github.com/cmu-db/benchbase) - Multi-DBMS benchmarking framework supporting TPC-C, TPC-H, and YCSB workloads.
 - [mysqlslap](https://dev.mysql.com/doc/refman/en/mysqlslap.html) - 🟢 MySQL built-in load emulation client for quick benchmarks.
 - [NoSQLBench](https://github.com/nosqlbench/nosqlbench) - 🟢 Extensible benchmarking suite for NoSQL databases with workload modeling for Cassandra, DynamoDB, and more.
+- [VectorDBBench](https://github.com/zilliztech/VectorDBBench) - 🟢 Benchmark tool for vector databases covering insertion, vector search, and filtered search on public embedding datasets, with clients for many engines. Maintained by Zilliz, the company behind Milvus.
 
 ### System & Infrastructure Benchmarking
 
@@ -308,17 +318,19 @@ Indicators: ⭐ Category reference · 🟢 Active · 🔵 Cloud-native · 🟠 C
 - [stress-ng](https://github.com/ColinIanKing/stress-ng) - 🟢🚀 System stress testing tool with 300+ methods covering CPU, memory, I/O, and network.
 - [Phoronix Test Suite](https://github.com/phoronix-test-suite/phoronix-test-suite) - 🟢 Comprehensive benchmarking platform with 500+ test profiles and result comparison.
 - [iperf3](https://github.com/esnet/iperf) - ⭐🟢🚀 Network bandwidth measurement tool for TCP/UDP throughput testing.
+- [kube-burner](https://github.com/kube-burner/kube-burner) - 🟢🔵 Kubernetes performance and scale test orchestrator creating, patching, and deleting resources at scale while collecting Prometheus metrics and latency measurements (CNCF sandbox).
 
 ### Chaos Engineering & Fault Injection
 
 - [Litmus](https://github.com/litmuschaos/litmus) - ⭐🟢🔵 CNCF incubating Kubernetes chaos engineering platform with extensive experiment library.
 - [Chaos Mesh](https://github.com/chaos-mesh/chaos-mesh) - ⭐🟢🔵 CNCF incubating Kubernetes-native chaos platform with pod, network, and I/O fault injection.
 - [Gremlin](https://www.gremlin.com/) - 🟠 Enterprise chaos engineering platform with managed experiments and safety controls.
-- [Chaos Monkey](https://github.com/Netflix/chaosmonkey) - ⭐ Netflix's pioneering chaos tool that randomly terminates instances in production.
+- [Chaos Monkey](https://github.com/Netflix/chaosmonkey) - ⭐ Netflix's pioneering chaos tool that randomly terminates instances in production. Inactive since 2024, kept as the tool that started the practice.
 - [Pumba](https://github.com/alexei-led/pumba) - 🟢🔵 Chaos testing for Docker containers with network delay and packet loss injection.
 - [Steadybit](https://steadybit.com/) - 🟠🔵 Enterprise reliability platform combining chaos engineering with resilience validation.
 - [AWS Fault Injection Service](https://aws.amazon.com/fis/) - 🟠🔵 Managed fault injection for AWS resources with native service integration.
 - [Azure Chaos Studio](https://azure.microsoft.com/en-us/products/chaos-studio/) - 🟠🔵 Managed fault injection for Azure resources with experiment orchestration and safety guardrails.
+- [Krkn](https://github.com/krkn-chaos/krkn) - 🟢🔵 Chaos and resiliency testing tool for Kubernetes, also known as Kraken, injecting pod, node, and network failures and checking cluster recovery (CNCF sandbox).
 
 ### Network Simulation & Traffic Shaping
 
@@ -330,7 +342,7 @@ Indicators: ⭐ Category reference · 🟢 Active · 🔵 Cloud-native · 🟠 C
 ### CI/CD Integration & Performance Gates
 
 - [Gatling Enterprise](https://gatling.io/platform) - 🟠 Managed Gatling execution with CI/CD integrations and historical comparison.
-- [Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci) - Run Lighthouse in CI with performance budgets, baseline comparison, and trend tracking.
+- [Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci) - 🟢 Run Lighthouse in CI with performance budgets, baseline comparison, and trend tracking.
 - [Taurus](https://github.com/Blazemeter/taurus) - 🟢 YAML-based automation wrapper for JMeter, Gatling, Locust with unified reporting.
 - [Bencher](https://github.com/bencherdev/bencher) - 🟢 Continuous benchmarking suite tracking results over time and catching performance regressions in CI.
 - [CodSpeed](https://codspeed.io/) - 🟠 Continuous benchmarking service for CI with low-variance instrumented measurements and flame graphs on pull requests.
@@ -341,13 +353,14 @@ Indicators: ⭐ Category reference · 🟢 Active · 🔵 Cloud-native · 🟠 C
 - [HdrHistogram](https://github.com/HdrHistogram/HdrHistogram) - 🚀 High Dynamic Range Histogram for accurate latency measurement capturing the full distribution. Feature-complete since 2024 and vendored by many load testing tools.
 - [Apache JMeter Dashboard](https://jmeter.apache.org/usermanual/generating-dashboard.html) - 🟢 Built-in HTML dashboard generating APDEX scores and response time distributions.
 - [Taurus Reporting](https://gettaurus.org/docs/Reporting/) - 🟢 Unified reporting across multiple load testing engines with BlazeMeter integration.
+- [Apache Otava](https://github.com/apache/otava) - 🟢 Change-point detection for performance test results stored in CSV, PostgreSQL, BigQuery, InfluxDB, or Graphite, flagging persistent regressions without fixed thresholds (Apache incubating, formerly Hunter).
 
 ### Managed Load Testing Platforms
 
 - [Azure App Testing](https://azure.microsoft.com/en-us/products/app-testing/) - 🟠🔵 Microsoft's managed load testing service supporting JMeter and Locust with multi-region simulation.
 - [AWS Distributed Load Testing](https://github.com/aws-solutions/distributed-load-testing-on-aws) - 🟠🔵🟢 Distributed load testing architecture on AWS via CloudFormation supporting JMeter, k6, and Locust.
-- [Grafana k6 Cloud](https://grafana.com/products/cloud/performance-load-testing-k6/) - 🟠 Managed k6 execution with multi-region load zones and real-time Grafana visualization.
-- [Octoperf](https://octoperf.com/) - 🟠 SaaS performance testing platform built on JMeter with distributed load generation.
+- [Grafana Cloud k6](https://grafana.com/products/cloud/performance-load-testing-k6/) - 🟠 Managed k6 execution with multi-region load zones and real-time Grafana visualization.
+- [OctoPerf](https://octoperf.com/) - 🟠 SaaS performance testing platform built on JMeter with distributed load generation.
 - [BlazeMeter](https://www.blazemeter.com/) - 🟠 Cloud performance testing platform supporting JMeter, Gatling, Locust, Selenium, and Playwright.
 
 ## Related
