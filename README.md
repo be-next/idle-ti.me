@@ -67,7 +67,7 @@ zola build && python3 scripts/subset_fonts.py   # also lists characters the subs
 - **Navigation.** Speculation Rules prefetch a page when the reader hovers its link, and a cross-document view transition fades from one page to the next (off with `prefers-reduced-motion`).
 - **Social cards.** Every page has an `og:image`: its own 1200×630 card, or the site-wide one.
 - **Content Security Policy.** tabi emits it as a `<meta>` tag from `allowed_domains` in `config.toml`, and adds the Umami and giscus domains itself.
-- **Budget.** Lighthouse CI measures five representative pages (`scripts/measure.sh`) and fails when a page drops below 95 in performance or 100 in accessibility, best practices or SEO, when LCP exceeds 2.5 s, CLS 0.05 or TBT 100 ms, or when fonts exceed 225 KB. `validate.yml` checks it on every pull request; `publish.yml` measures every deploy and checks the budget once the site is live, so a regression flags the commit without holding back the publication. The reports are kept as a workflow artifact for 14 days.
+- **Budget.** Lighthouse CI measures five representative pages (`scripts/measure.sh`) and fails when a page drops below 95 in performance or 100 in accessibility, best practices or SEO, when LCP exceeds 2.5 s, CLS 0.05 or TBT 100 ms, or when fonts exceed 225 KB. `validate.yml` checks it on every pull request; `publish.yml` measures every deploy, in a job without access to AWS, and reports a page over budget once the site is live, so a regression flags the commit without holding back the publication. The reports are kept as a workflow artifact for 14 days.
 - **Performance page.** [/performance/](https://idle-ti.me/performance/) shows the site from three vantage points, refreshed on every deploy and every day:
   - *lab*: `scripts/performance_data.py` turns the deploy's Lighthouse reports into `content/pages/performance/data.json`, rendered by the `performance_report` component;
   - *edge* and *real readers*: `scripts/field_data.py` reads the last 28 days of CloudFront access logs into `field.json`, rendered by `field_report`. The edge part is CloudFront's own time to first byte per point of presence. The readers' part comes from `static/js/rum.js`: each page measures its Core Web Vitals with Google's web-vitals library and sends them as the path of a `/rum/` request, which a CloudFront Function answers with an empty 204 and the access log records.
@@ -76,15 +76,19 @@ zola build && python3 scripts/subset_fonts.py   # also lists characters the subs
 
 ## Deployment
 
-On every push to `main`, and every day at 05:17 UTC, `publish.yml`:
+On every push to `main`, and every day at 05:17 UTC, `publish.yml` runs two jobs, on separate runners.
 
-1. authenticates to AWS through GitHub OIDC: no long-lived access key, just short-lived credentials for an IAM role that only this repository's `main` branch can assume;
-2. measures the site with Lighthouse CI, and reads the last 28 days of CloudFront logs, for the figures of the performance page; neither failing stops the deploy;
+The `measure` job has no access to AWS. It measures the site with Lighthouse CI and checks the budget. Lighthouse comes from npm, with dependencies resolved at every run, so it is kept away from the deploy credentials: only its figures and reports leave the job.
+
+The `deploy` job starts even if the measurement broke, and runs no code from npm. It:
+
+1. authenticates to AWS through GitHub OIDC: no long-lived access key, just short-lived credentials for an IAM role that only this repository's `main` branch can assume. It is the only job allowed to request the OIDC token;
+2. reads the last 28 days of CloudFront logs, which, with the measurement's figures, make the performance page; neither failing stops the deploy;
 3. builds the site with `zola build`;
 4. syncs the static assets to S3 with `Cache-Control: public, max-age=31536000`;
 5. syncs the content (HTML, XML, JSON, TXT) with `Cache-Control: public, max-age=0, s-maxage=31536000, must-revalidate`: browsers revalidate on every visit, while CloudFront keeps the pages at the edge;
 6. invalidates `/*` on CloudFront, which is what purges that edge-cached content — `/performance/*` only on the daily run, which changes nothing else, so the edges keep the rest in cache;
-7. checks the Lighthouse budget: a page over budget, a failed measurement or unreadable logs turn the run red after the deploy.
+7. flags the run: a page over budget, a failed measurement or unreadable logs turn it red after the deploy.
 
 Both syncs use `--delete`, so a file that leaves the build leaves the bucket too. S3 versioning keeps every overwritten or deleted object for 5 days.
 

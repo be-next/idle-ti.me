@@ -15,44 +15,106 @@ concurrency:
   group: publish
   cancel-in-progress: false
 
-# No long-lived AWS keys: the job requests a short-lived OIDC token from GitHub
-# and exchanges it for credentials of an IAM role that only this repository's
-# main branch can assume (trust policy on the `sub` claim).
+# Read-only by default. Only the deploy job may request an OIDC token.
 permissions:
-  id-token: write
   contents: read
 
 jobs:
-  run:
+  # Lighthouse runs code fetched from npm at every run (@lhci/cli, http-server
+  # and their dependencies, resolved by npx without a lockfile). It gets a job
+  # and a runner of its own, with no way to reach AWS: no id-token permission,
+  # so no OIDC token to request, and no secrets. Only its figures and reports
+  # leave it, as artifacts. Don't move it back into the deploy job: any step of
+  # a job with id-token: write can request the token, and code started by an
+  # earlier step can outlive it on the runner, so step order is no protection.
+  measure:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      lighthouse: ${{ steps.lighthouse.outcome }}
+      budget: ${{ steps.budget.outcome }}
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: zola@0.23.6
-
-      # Pinned by commit SHA: this action handles the AWS credentials.
-      # Dependabot (github-actions ecosystem) keeps the pin up to date.
-      - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: us-east-1
 
       # Measure the site about to be deployed (Lighthouse CI, lighthouserc.json)
       # and turn the results into the figures of the /performance/ page
       # (content/pages/performance/data.json, not committed). A measurement that
       # breaks must not hold back the deploy: the page then shows no figures,
-      # and the step after the deploy flags the run.
+      # and the deploy job flags the run.
       - name: Measure with Lighthouse
         id: lighthouse
         continue-on-error: true
         run: |
           bash scripts/measure.sh
           python3 scripts/performance_data.py
+
+      # Checked here, reported by the deploy job once the site is live: a page
+      # over budget flags the commit without holding back the publication.
+      - name: Lighthouse budget
+        id: budget
+        if: steps.lighthouse.outcome == 'success'
+        continue-on-error: true
+        run: npx --yes @lhci/cli@0.16.0 assert
+
+      - name: Hand the figures to the deploy job
+        if: steps.lighthouse.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: performance-data
+          path: content/pages/performance/data.json
+          retention-days: 1
+      - name: Keep the Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci/
+          # upload-artifact skips dot-directories unless told otherwise.
+          include-hidden-files: true
+          retention-days: 14
+
+  deploy:
+    needs: measure
+    # Even when the measure job broke: the figures are optional, the deploy is not.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # No long-lived AWS keys: the job requests a short-lived OIDC token from
+    # GitHub and exchanges it for credentials of an IAM role that only this
+    # repository's main branch can assume (trust policy on the `sub` claim).
+    # Every step here can request that token: this job runs our own scripts,
+    # GitHub's actions and third-party actions pinned by commit SHA (Dependabot
+    # keeps the pins up to date), and nothing from npm.
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: zola@0.23.6
+
+      - name: Get the Lighthouse figures
+        id: figures
+        if: needs.measure.outputs.lighthouse == 'success'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: performance-data
+          path: content/pages/performance/
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
 
       # Field data of the /performance/ page (content/pages/performance/
       # field.json, not committed): CloudFront's access logs, delivered to the
@@ -67,12 +129,8 @@ jobs:
           aws s3 sync s3://idle-ti-me-logs/ logs/ --only-show-errors
           python3 scripts/field_data.py logs/
 
-      # From scratch: public/ still holds the measurement build (local URLs,
-      # .gz copies), which must not be deployed.
       - name: Build
-        run: |
-          rm -rf public
-          zola build
+        run: zola build
 
       # Static assets: long cache (1 year) — CSS, JS, fonts, images.
       # --delete removes assets that left the build; filters scope it to this
@@ -114,27 +172,26 @@ jobs:
             --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
             --paths "$PATHS"
 
-      # After the deploy: a page over budget flags the commit (red run) without
-      # holding back the publication.
-      - name: Lighthouse budget
-        if: steps.lighthouse.outcome == 'success'
-        run: npx --yes @lhci/cli@0.16.0 assert
-      - name: Report a failed measurement
-        if: steps.lighthouse.outcome == 'failure'
+      # After the deploy: a page over budget, a failed measurement or unreadable
+      # logs turn the run red without holding back the publication.
+      - name: Flag the run
+        env:
+          LIGHTHOUSE: ${{ needs.measure.outputs.lighthouse }}
+          FIGURES: ${{ steps.figures.outcome }}
+          BUDGET: ${{ needs.measure.outputs.budget }}
+          FIELD: ${{ steps.field.outcome }}
         run: |
-          echo "::error::Lighthouse measurement failed: /performance/ was deployed without figures."
-          exit 1
-      - name: Report unreadable CloudFront logs
-        if: steps.field.outcome == 'failure'
-        run: |
-          echo "::error::Reading the CloudFront logs failed: /performance/ was deployed without field data."
-          exit 1
-      - name: Keep the Lighthouse reports
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: lighthouse-reports
-          path: .lighthouseci/
-          # upload-artifact skips dot-directories unless told otherwise.
-          include-hidden-files: true
-          retention-days: 14
+          status=0
+          if [ "$LIGHTHOUSE" != success ] || [ "$FIGURES" = failure ]; then
+            echo "::error::Lighthouse measurement failed: /performance/ was deployed without figures."
+            status=1
+          fi
+          if [ "$BUDGET" = failure ]; then
+            echo "::error::A page is over the Lighthouse budget: see the measure job's log and the lighthouse-reports artifact."
+            status=1
+          fi
+          if [ "$FIELD" = failure ]; then
+            echo "::error::Reading the CloudFront logs failed: /performance/ was deployed without field data."
+            status=1
+          fi
+          exit $status
