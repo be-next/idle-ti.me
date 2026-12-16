@@ -195,8 +195,13 @@ allowed_domains = [
 
 # Enable the CSP directives configured (or default).
 # Can be set at page or section levels, following the hierarchy: page > section > config. See: https://welpo.github.io/tabi/blog/mastering-tabi-settings/#settings-hierarchy
-# tabi adds the Umami and giscus domains itself. The policy ships as a <meta>
-# tag, which can't carry frame-ancestors: CloudFront sends X-Frame-Options instead.
+# tabi adds the Umami and giscus domains itself, and puts the policy in a <meta>
+# tag. CloudFront sends the same policy as a header, plus frame-ancestors 'self'
+# (a <meta> tag can't carry it). Browsers enforce both: a domain added here must
+# go into the header first (response headers policy idle-ti-me-security-headers;
+# `python3 scripts/check_csp.py --print` gives the value), or the live site
+# blocks it. scripts/check_csp.py fails pull requests and flags deploys when the
+# header falls behind.
 enable_csp = true
 
 # Custom subset of characters for the header.

@@ -132,6 +132,14 @@ jobs:
       - name: Build
         run: zola build
 
+      # CloudFront sends the CSP as a header too, and browsers enforce both: the
+      # live header must allow every source this build's policy uses. Checked
+      # before the deploy, flagged after it.
+      - name: Check the CSP header
+        id: csp
+        continue-on-error: true
+        run: python3 scripts/check_csp.py
+
       # Static assets: long cache (1 year) — CSS, JS, fonts, images.
       # --delete removes assets that left the build; filters scope it to this
       # pass's extensions, so the content pass below is untouched.
@@ -172,14 +180,16 @@ jobs:
             --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
             --paths "$PATHS"
 
-      # After the deploy: a page over budget, a failed measurement or unreadable
-      # logs turn the run red without holding back the publication.
+      # After the deploy: a page over budget, a failed measurement, unreadable
+      # logs or a CSP header behind the build turn the run red without holding
+      # back the publication.
       - name: Flag the run
         env:
           LIGHTHOUSE: ${{ needs.measure.outputs.lighthouse }}
           FIGURES: ${{ steps.figures.outcome }}
           BUDGET: ${{ needs.measure.outputs.budget }}
           FIELD: ${{ steps.field.outcome }}
+          CSP: ${{ steps.csp.outcome }}
         run: |
           status=0
           if [ "$LIGHTHOUSE" != success ] || [ "$FIGURES" = failure ]; then
@@ -192,6 +202,10 @@ jobs:
           fi
           if [ "$FIELD" = failure ]; then
             echo "::error::Reading the CloudFront logs failed: /performance/ was deployed without field data."
+            status=1
+          fi
+          if [ "$CSP" = failure ]; then
+            echo "::error::CloudFront's CSP header blocks sources the site now uses: see Check the CSP header."
             status=1
           fi
           exit $status
