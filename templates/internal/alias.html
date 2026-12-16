@@ -1,0 +1,17 @@
+{#- Redirect page of a moved URL (Zola alias). Same as Zola's own, except that
+    the redirect script is external (static/js/redirect.js): CloudFront sends
+    the Content-Security-Policy as a header, which allows no inline script, and
+    the meta refresh inside <noscript> only works with JavaScript off. -#}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Redirect</title>
+    <link rel="canonical" href="{{ url | safe }}">
+    <script src="{{ get_url(path='js/redirect.js', cachebust=true) | safe }}" data-target="{{ url | safe }}"></script>
+    <noscript><meta http-equiv="refresh" content="0; url={{ url | safe }}"></noscript>
+</head>
+<body>
+    <p><a href="{{ url | safe }}">Click here</a> to be redirected.</p>
+</body>
+</html>

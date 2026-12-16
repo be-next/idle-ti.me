@@ -29,7 +29,7 @@ bash scripts/sync-awesome-lists.sh
 git submodule update --init --recursive
 ```
 
-There are no tests, linters, or formatters configured in this repo. CI (`validate.yml`, on pull requests) runs `zola build`, then a Lighthouse CI budget; `publish.yml` runs the same measurement on every deploy (see "Front-end budget" below).
+There are no tests, linters, or formatters configured in this repo. CI (`validate.yml`, on pull requests) runs `zola build`, the CSP header check, then a Lighthouse CI budget; `publish.yml` runs the same measurement on every deploy (see "Front-end budget" below).
 
 ```bash
 # Redraw social media cards after adding a post or changing a title/description
@@ -44,6 +44,8 @@ bash scripts/measure.sh && npx @lhci/cli@0.16.0 assert
 python3 scripts/performance_data.py
 # Field data from CloudFront's logs (needs read access to the idle-ti-me-logs bucket)
 aws s3 sync s3://idle-ti-me-logs/ logs/ && python3 scripts/field_data.py logs/
+# Does CloudFront's CSP header still cover the build's policy? (--print: the header value to set)
+zola build && python3 scripts/check_csp.py
 ```
 
 ## Architecture
@@ -87,12 +89,14 @@ Zola ≤ 0.22 wrote the giallo files into `static/` instead. The `static/giallo-
 ### Head extension, CSP, social cards
 - `templates/tabi/extend_head.html` overrides tabi's empty extension point to inject: font preloads (Inter everywhere, Source Serif on `blog/` and `projects/` pages — without them the serif article measured 0.15 CLS on GitHub's Ubuntu runners, whose fallback fonts differ); Speculation Rules (`prefetch`, `moderate` eagerness — not `prerender`: prerendered pages run Umami and would count views nobody made); and the real-user metrics module `static/js/rum.js` (see "Field data").
 - CSP is on (`enable_csp = true`) as a `<meta>` tag built by tabi from `allowed_domains`; tabi adds Umami and giscus domains itself. `'inline-speculation-rules'` in `script-src` is what lets the speculation rules through — no other inline script is allowed. Under `zola serve`, the livereload inline script is blocked (harmless, serve-only).
+- **CloudFront sends the same CSP as a header** (response headers policy, below), plus `frame-ancestors 'self'`, which a `<meta>` tag can't carry. The header also covers what the `<meta>` can't reach: feeds and sitemap rendered through XSL, and pages without the tag. Browsers enforce both policies, so **a source added to `allowed_domains` must go into the header first**, or the live site blocks it. `scripts/check_csp.py` compares the build's policy with the live header: it fails pull requests and flags deploys when the header lacks a source, and `--print` gives the value to set.
+- `templates/internal/alias.html` overrides Zola's redirect page for moved URLs (`aliases`): Zola's own redirects with an inline script, which the header blocks, and keeps its meta refresh inside `<noscript>`. The override loads `static/js/redirect.js` instead (same behaviour: keeps the `#fragment`). tabi's `internal/alias.html` is not used: Zola takes this template from the site, not the theme.
 - `social_media_card = "social_card.png"` in config: tabi looks next to the page, then the parent folder, then `static/`. `scripts/social_cards.py` draws one per page bundle. Pages with a custom `path =` (about, library, copyright) get theirs under `static/pages/<name>/` instead: tabi builds their og:image URL from the content path while Zola publishes colocated files under `path`, so a colocated card would 404.
 
 ### Tabi-specific config knobs (in `config.toml`)
 The `[extra]` section drives most theme behavior: `skin = "lowcontrast_orange"`, `theme_switcher`, `quick_navigation_buttons`, `katex`, the `menu`/`footer_menu`/`socials` arrays, giscus comments (repo `be-next/idle-ti.me-comments`), and umami analytics. Per-page settings in `[extra]` of a post's front matter override config-level values (tabi's settings hierarchy: page > section > config).
 
-CSP is **enabled** — see "Head extension, CSP, social cards" above. A new third-party embed (script, iframe, font) needs its domain in `allowed_domains` or it is blocked.
+CSP is **enabled** — see "Head extension, CSP, social cards" above. A new third-party embed (script, iframe, font) needs its domain in `allowed_domains` **and in CloudFront's CSP header** (first), or it is blocked.
 
 ## Awesome list sync (the only "build step" beyond `zola build`)
 
@@ -120,11 +124,11 @@ On push to `main`, daily at 05:17 UTC (refresh of the performance page) and on `
 1. Downloads `data.json` when the measurement succeeded (`continue-on-error`).
 2. `aws-actions/configure-aws-credentials` (pinned by SHA) exchanges a GitHub OIDC token for short-lived credentials of the IAM role `github-actions-idle-ti-me-deploy`. There are **no long-lived AWS keys** anywhere: the role's trust policy only accepts `repo:be-next/idle-ti.me:ref:refs/heads/main`, so pull requests and other branches can't deploy. Its inline policy `deploy-idle-ti-me` allows `ListBucket` on the bucket, `Get/Put/DeleteObject` on its objects, invalidations on this distribution, and read-only `ListBucket`/`GetObject` on the logs bucket `idle-ti-me-logs`. Only this job has `permissions: id-token: write`. If the repository ever opts into GitHub's immutable OIDC subjects (`repo:owner@id/repo@id:…`), deploys will fail with `Not authorized to perform sts:AssumeRoleWithWebIdentity` until the trust policy's `sub` condition is updated to the new format.
 3. `aws s3 sync s3://idle-ti-me-logs/ logs/` then `scripts/field_data.py` → `content/pages/performance/field.json`. `continue-on-error`. Keep it quiet (`--only-show-errors`, counts only): workflow logs are public and the log keys contain the AWS account ID.
-4. `zola build` (with submodules), on a clean checkout: the measurement's build (127.0.0.1 URLs, `.gz` copies) stays on the other runner.
+4. `zola build` (with submodules), on a clean checkout: the measurement's build (127.0.0.1 URLs, `.gz` copies) stays on the other runner. Then `scripts/check_csp.py` (`continue-on-error`).
 5. `aws s3 sync --delete` static assets (CSS/JS/fonts/images) with `Cache-Control: public, max-age=31536000`.
 6. `aws s3 sync --delete` content (HTML/XML/JSON/TXT) with `Cache-Control: public, max-age=0, s-maxage=31536000, must-revalidate`.
 7. `aws cloudfront create-invalidation --paths "/*"` — counts as one path for billing. **The daily scheduled run invalidates `/performance/*` only**: the rest of its build is byte-identical to what the edges hold (same commit), and a daily full purge would make every reader's first page a cache miss.
-8. Flags the run, after the deploy: a page over budget, a failed measurement or unreadable logs turn it red without holding back the publication.
+8. Flags the run, after the deploy: a page over budget, a failed measurement, unreadable logs or a CSP header behind the build turn it red without holding back the publication.
 
 The two-pass `s3 sync` is intentional. Assets get a long browser cache. Content is never cached by browsers (`max-age=0`) but is cached at the edge for a year (`s-maxage`), so HTML is served from the nearest PoP instead of the us-east-1 origin. **The invalidation in step 7 is what purges that edge-cached HTML** — don't collapse the steps, and never ship content without it. `--delete` is scoped by each pass's filters, so neither pass deletes the other's files; S3 versioning keeps deleted or overwritten objects for 5 days.
 
@@ -132,7 +136,7 @@ The two-pass `s3 sync` is intentional. Assets get a long browser cache. Content 
 Distribution `E2N14H6KQ7G4WH`: origin is the S3 bucket `idle-ti.me` through the Origin Access Control `idle-ti-me-s3` (the bucket policy grants `s3:GetObject` to `cloudfront.amazonaws.com`, conditioned on this distribution's ARN), HTTP/2 and HTTP/3, and a viewer-request CloudFront Function `Rewrite_URL` that appends `index.html` to directory URLs. The default behaviour uses:
 
 - **Cache policy `idle-ti-me-static-site`** — honours the origin `Cache-Control` (min TTL 0, max 1 year). The cache key is the path plus the `h` query string only: that is Zola's cache-busting hash (`main.css?h=…`). Before this policy CloudFront ignored the hash and could hand stale CSS to a fresh URL, which browsers then kept for a year. Gzip and Brotli are enabled here — legacy cache settings only ever served gzip.
-- **Response headers policy `idle-ti-me-security-headers`** — HSTS (1 year, no subdomains, no preload), `nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`; strips the S3 `Server` header.
+- **Response headers policy `idle-ti-me-security-headers`** — HSTS (1 year, no subdomains, no preload), `nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy` (the build's policy plus `frame-ancestors 'self'`, see "Head extension, CSP, social cards"); strips the S3 `Server` header.
 - **Custom error response** — S3 answers 403 for a missing key; CloudFront turns it into `/404.html` with status 404.
 
 One extra cache behaviour, **`/rum/*`**: all HTTP methods (`sendBeacon` posts), `https-only`, managed policy `CachingDisabled`, and the viewer-request CloudFront Function `rum-beacon`, which answers every request with an empty `204` (`cache-control: no-store`) — nothing reaches the origin. Its whole code is that `return { statusCode: 204, … }`.

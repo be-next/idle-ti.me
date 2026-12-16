@@ -42,7 +42,8 @@ Use Zola 0.23.6 locally as well: tabi v5 relies on Tera 2 components, which olde
 | `lighthouserc.json` | Performance and accessibility budget checked in CI |
 | `scripts/measure.sh`, `scripts/performance_data.py`, `scripts/field_data.py` | Lighthouse measurement and CloudFront log analysis, turned into the figures of the [performance page](https://idle-ti.me/performance/) |
 | `static/js/rum.js`, `static/js/web-vitals-6.2.3.js` | Real-user Core Web Vitals, sent to the CDN as a beacon |
-| `.github/workflows/` | `validate.yml` (build and Lighthouse budget on pull requests), `publish.yml` (measure, deploy, budget), `sync-awesome-lists.yml` |
+| `scripts/check_csp.py` | Checks that CloudFront's CSP header covers the policy of the build |
+| `.github/workflows/` | `validate.yml` (build, CSP check and Lighthouse budget on pull requests), `publish.yml` (measure, deploy, budget), `sync-awesome-lists.yml` |
 
 ## Writing content with Zola 0.23
 
@@ -66,7 +67,7 @@ zola build && python3 scripts/subset_fonts.py   # also lists characters the subs
 - **Colours.** `skin = "accessible_orange"` is tabi's `lowcontrast_orange` with a darker light-theme orange, #c25400 (4.6:1 on white instead of 3.02:1). Links in running text are underlined, and the header icons are 24 px touch targets.
 - **Navigation.** Speculation Rules prefetch a page when the reader hovers its link, and a cross-document view transition fades from one page to the next (off with `prefers-reduced-motion`).
 - **Social cards.** Every page has an `og:image`: its own 1200×630 card, or the site-wide one.
-- **Content Security Policy.** tabi emits it as a `<meta>` tag from `allowed_domains` in `config.toml`, and adds the Umami and giscus domains itself.
+- **Content Security Policy.** tabi emits it as a `<meta>` tag from `allowed_domains` in `config.toml`, and adds the Umami and giscus domains itself. CloudFront sends the same policy as a header, with `frame-ancestors`, which a `<meta>` tag can't carry; `scripts/check_csp.py` checks on every pull request and deploy that the header still allows everything the pages use. Redirect pages for moved URLs load their script from a file (`templates/internal/alias.html`), since the policy allows no inline script.
 - **Budget.** Lighthouse CI measures five representative pages (`scripts/measure.sh`) and fails when a page drops below 95 in performance or 100 in accessibility, best practices or SEO, when LCP exceeds 2.5 s, CLS 0.05 or TBT 100 ms, or when fonts exceed 225 KB. `validate.yml` checks it on every pull request; `publish.yml` measures every deploy, in a job without access to AWS, and reports a page over budget once the site is live, so a regression flags the commit without holding back the publication. The reports are kept as a workflow artifact for 14 days.
 - **Performance page.** [/performance/](https://idle-ti.me/performance/) shows the site from three vantage points, refreshed on every deploy and every day:
   - *lab*: `scripts/performance_data.py` turns the deploy's Lighthouse reports into `content/pages/performance/data.json`, rendered by the `performance_report` component;
@@ -98,7 +99,7 @@ The CloudFront side is configured in AWS, not in this repository:
 - a CloudFront Function on viewer requests appends `index.html` to directory URLs;
 - a custom error response turns the 403 that S3 returns for a missing key into `/404.html` with a 404 status;
 - a cache policy honours the origin `Cache-Control`, keys on Zola's `?h=` cache-busting hash, and serves Brotli;
-- a response headers policy adds HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`;
+- a response headers policy adds HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and the Content Security Policy;
 - HTTP/3 and IPv6 are enabled, and Route 53 holds A and AAAA aliases plus a CAA record for ACM;
 - a `/rum/*` cache behaviour sends the real-user beacons to a CloudFront Function that answers 204 without touching the origin;
 - standard logging (v2) delivers 15 fields of each request, without IP address, user agent, referrer, cookie or query string, to a private bucket that deletes them after 35 days.

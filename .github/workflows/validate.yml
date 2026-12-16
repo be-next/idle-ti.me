@@ -20,6 +20,11 @@ jobs:
           tool: zola@0.23.6
       - name: Build
         run: zola build
+      # CloudFront sends the CSP as a header too, and browsers enforce both: the
+      # live header must allow every source this build's policy uses. A domain
+      # added to allowed_domains goes into the header first.
+      - name: CSP header
+        run: python3 scripts/check_csp.py
 
       # Performance and accessibility budget, enforced by Lighthouse CI on five
       # representative pages (lighthouserc.json): Lighthouse scores, Core Web
